@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/dl/[code].ts": { "maxDuration": 300 },
+    "api/mcp.ts": { "maxDuration": 60 }
+  },
+  "rewrites": [
+    { "source": "/dl/:code", "destination": "/api/dl/:code" },
+    { "source": "/mcp", "destination": "/api/mcp" }
+  ]
+}
