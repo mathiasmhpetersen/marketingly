@@ -1,4 +1,4 @@
-import { config } from './config';
+import { config } from './config.js';
 import { newCode } from './lib/codes.mjs';
 
 // Upstash Redis via REST — serverless-venligt, atomart, med TTL.

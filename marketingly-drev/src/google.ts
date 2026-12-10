@@ -1,4 +1,4 @@
-import { config } from './config';
+import { config } from './config.js';
 
 // Access-token caches i hukommelsen indtil kort før udløb.
 let cached: { token: string; exp: number } | null = null;

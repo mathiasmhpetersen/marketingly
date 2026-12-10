@@ -1,6 +1,6 @@
-import { config, LINK_TTL_SECONDS } from './config';
-import { getMeta, listFiles, fetchParents, createResumableSession, type DriveMeta } from './google';
-import { createOneTimeCode } from './store';
+import { config, LINK_TTL_SECONDS } from './config.js';
+import { getMeta, listFiles, fetchParents, createResumableSession, type DriveMeta } from './google.js';
+import { createOneTimeCode } from './store.js';
 import { isUnder, buildPath } from './lib/allowlist.mjs';
 import { versionedName } from './lib/names.mjs';
 import {
@@ -19,15 +19,66 @@ function allowed(): Set<string> {
 
 const metaFetcher = (id: string) => getMeta(id, 'id,name,parents');
 
-export async function drevFind(query: string, folderId?: string) {
-  const allow = allowed();
-  const cache = new Map<string, string[]>();
+interface FolderNode {
+  name: string;
+  parents: string[];
+}
 
-  if (folderId && !(await isUnder(folderId, allow, fetchParents, cache))) {
+// Henter ALLE brugerens mapper i én (pagineret) forespørgsel og indekserer dem.
+// Så kan afstamning og sti beregnes i hukommelsen uden kald pr. søgeresultat.
+async function buildFolderIndex(): Promise<Map<string, FolderNode>> {
+  const folders = await listFiles(
+    `mimeType = '${FOLDER_MIME}' and trashed = false`,
+    'files(id,name,parents)',
+  );
+  const index = new Map<string, FolderNode>();
+  for (const f of folders) index.set(f.id, { name: f.name, parents: f.parents ?? [] });
+  return index;
+}
+
+// Alle mappe-id'er der ER en af rødderne eller ligger under dem (BFS nedad, in-memory).
+function foldersUnder(roots: Set<string>, index: Map<string, FolderNode>): Set<string> {
+  const childrenOf = new Map<string, string[]>();
+  for (const [id, node] of index) {
+    for (const p of node.parents) {
+      const arr = childrenOf.get(p);
+      if (arr) arr.push(id);
+      else childrenOf.set(p, [id]);
+    }
+  }
+  const out = new Set<string>();
+  const stack = [...roots];
+  while (stack.length) {
+    const id = stack.pop()!;
+    if (out.has(id)) continue;
+    out.add(id);
+    for (const c of childrenOf.get(id) ?? []) stack.push(c);
+  }
+  return out;
+}
+
+function pathFromIndex(fileName: string, parents: string[], index: Map<string, FolderNode>): string {
+  const parts = [fileName];
+  const seen = new Set<string>();
+  let cur: string | undefined = parents[0];
+  while (cur && index.has(cur) && !seen.has(cur)) {
+    seen.add(cur);
+    const node: FolderNode = index.get(cur)!;
+    parts.unshift(node.name);
+    cur = node.parents[0];
+  }
+  return '/' + parts.join('/');
+}
+
+export async function drevFind(query: string, folderId?: string) {
+  const index = await buildFolderIndex();
+  const allowedFolders = foldersUnder(allowed(), index);
+
+  if (folderId && !allowedFolders.has(folderId)) {
     throw new Error('folderId ligger uden for de tilladte mapper');
   }
-  // Afgræns enten til den angivne (tilladte) mappe, ellers til hele allowlisten.
-  const roots: Set<string> = folderId ? new Set([folderId]) : allow;
+  // Afgræns enten til den angivne mappes undertræ, ellers til hele allowlisten.
+  const scope = folderId ? foldersUnder(new Set([folderId]), index) : allowedFolders;
 
   const terms = ['trashed = false'];
   if (query) {
@@ -38,8 +89,8 @@ export async function drevFind(query: string, folderId?: string) {
   const files = [];
   for (const f of hits) {
     if (f.mimeType === FOLDER_MIME) continue;
-    if (!(await isUnder(f.id, roots, fetchParents, cache))) continue;
-    files.push(buildFindItem(f, await buildPath(f.id, f.name, metaFetcher)));
+    if (!(f.parents ?? []).some((p) => scope.has(p))) continue;
+    files.push(buildFindItem(f, pathFromIndex(f.name, f.parents ?? [], index)));
   }
   return { count: files.length, files };
 }

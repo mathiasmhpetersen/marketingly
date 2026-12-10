@@ -2,8 +2,8 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import { checkBearer } from '../src/lib/auth.mjs';
-import { config } from '../src/config';
-import { drevFind, drevHentLink, drevUploadLink, drevTjekUpload } from '../src/tools';
+import { config } from '../src/config.js';
+import { drevFind, drevHentLink, drevUploadLink, drevTjekUpload } from '../src/tools.js';
 
 function textResult(data: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] };

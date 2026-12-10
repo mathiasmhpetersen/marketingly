@@ -1,5 +1,5 @@
-import { lookupCode, burnCode } from '../../src/store';
-import { getMeta, downloadFromDrive } from '../../src/google';
+import { lookupCode, burnCode } from '../../src/store.js';
+import { getMeta, downloadFromDrive } from '../../src/google.js';
 import { rangeIsFull } from '../../src/lib/range.mjs';
 
 // Uden autentificering med vilje: linket er sikret af den tilfældige engangskode,
