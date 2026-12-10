@@ -4,6 +4,15 @@ function req(name: string): string {
   return v;
 }
 
+// Prøver flere navne i rækkefølge (fx Vercels Upstash-integration bruger KV_REST_API_*).
+function reqAny(names: string[]): string {
+  for (const n of names) {
+    const v = process.env[n];
+    if (v) return v;
+  }
+  throw new Error(`Mangler miljøvariabel: en af ${names.join(', ')}`);
+}
+
 export const LINK_TTL_SECONDS = 15 * 60;
 
 export const config = {
@@ -20,7 +29,7 @@ export const config = {
       .filter(Boolean),
   bridgeBaseUrl: () => req('BRIDGE_BASE_URL').replace(/\/+$/, ''),
   redis: () => ({
-    url: req('UPSTASH_REDIS_REST_URL'),
-    token: req('UPSTASH_REDIS_REST_TOKEN'),
+    url: reqAny(['UPSTASH_REDIS_REST_URL', 'KV_REST_API_URL']),
+    token: reqAny(['UPSTASH_REDIS_REST_TOKEN', 'KV_REST_API_TOKEN']),
   }),
 };
