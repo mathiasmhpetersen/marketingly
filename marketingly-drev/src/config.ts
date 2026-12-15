@@ -14,6 +14,9 @@ function reqAny(names: string[]): string {
 }
 
 export const LINK_TTL_SECONDS = 15 * 60;
+export const UPLOAD_TTL_SECONDS = 60 * 60;
+// 4 MiB: multiplum af 256 KB (Google-krav) og under Vercels 4,5 MB request-body-grænse.
+export const UPLOAD_CHUNK_SIZE = 4 * 1024 * 1024;
 
 export const config = {
   connectorToken: () => req('CLAUDE_CONNECTOR_TOKEN'),

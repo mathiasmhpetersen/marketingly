@@ -27,14 +27,21 @@ export function buildHentLinkResponse({ url, name, size, mimeType, ttl }) {
   };
 }
 
-export function buildUploadResponse({ sessionUrl, finalName, requestedName, folderId, mimeType }) {
+export function buildUploadResponse({ uploadUrl, chunkSize, total, finalName, requestedName, folderId }) {
   return {
-    uploadSessionUrl: sessionUrl,
+    uploadUrl,
+    chunkSize,
+    total: total != null ? Number(total) : null,
     finalName,
     renamed: finalName !== requestedName,
     folderId,
-    howto: `curl -X PUT -H "Content-Type: ${mimeType}" --data-binary @DIN_FIL "${sessionUrl}"`,
-    note: 'PUT filens bytes direkte til uploadSessionUrl (ingen Authorization-header nødvendig). Overskriver aldrig; ved navnekonflikt bruges _v2, _v3 ...',
+    howto:
+      `Upload filen i bidder á ${chunkSize} bytes med PUT til uploadUrl. ` +
+      `Hver bid: -H "Content-Type: application/octet-stream" -H "Content-Range: bytes <start>-<slut>/${total}" --data-binary @<bid>. ` +
+      `Svar 308 = fortsæt (Range viser modtaget bytes), 200 = færdig (returnerer fileId). ` +
+      `Genoptag efter afbrud: PUT med "Content-Range: bytes */${total}" og tom body. ` +
+      `Kald ALDRIG googleapis.com direkte — kun uploadUrl på bro-domænet.`,
+    note: 'Al trafik går via broen; Google-session-URL\'en forlader aldrig serveren. Overskriver aldrig (_v2, _v3 ...). Session udløber efter 60 min.',
   };
 }
 

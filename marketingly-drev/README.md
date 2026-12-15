@@ -118,9 +118,57 @@ Koden kræver ingen ændring ved scope-skift – kun `GOOGLE_SCOPES` når du gen
 
 ---
 
+## Upload af store filer (via broen — ALDRIG googleapis.com direkte)
+
+Claudes sky-miljø blokerer `www.googleapis.com`, så uploads går gennem broens eget
+domæne i bidder under Vercels 4,5 MB request-grænse. Serveren videresender hver bid
+til Googles resumable session (gemt serverside; URL'en forlader aldrig serveren).
+
+**Sådan kalder Claude det:**
+
+1. Bed om en upload-URL (brug filens FAKTISKE størrelse i bytes):
+   `drev_upload_link(folderId, filnavn, mimeType, størrelse)`
+   → svarer `{ uploadUrl, chunkSize, total, finalName, renamed }`.
+
+2. Send filen i bidder til `uploadUrl` med PUT + `Content-Range`:
+
+```bash
+FILE="video.mp4"
+URL="<uploadUrl fra drev_upload_link>"
+TOTAL=$(stat -f%z "$FILE" 2>/dev/null || stat -c%s "$FILE")
+CHUNK=4194304                      # 4 MiB (fra chunkSize). Skal være multiplum af 256 KB.
+i=0
+while [ $((i*CHUNK)) -lt "$TOTAL" ]; do
+  START=$((i*CHUNK))
+  dd if="$FILE" bs="$CHUNK" skip=$i count=1 of=/tmp/_chunk 2>/dev/null
+  LEN=$(stat -f%z /tmp/_chunk 2>/dev/null || stat -c%s /tmp/_chunk)
+  END=$((START+LEN-1))
+  curl -s -X PUT "$URL" \
+    -H "Content-Type: application/octet-stream" \
+    -H "Content-Range: bytes $START-$END/$TOTAL" \
+    --data-binary @/tmp/_chunk
+  i=$((i+1))
+done
+rm -f /tmp/_chunk
+```
+
+- Undervejs svarer serveren **308** (fortsæt). Sidste bid giver **200** med JSON:
+  `{"ok":true,"fileId":"...","name":"...","size":...}`.
+- **Genoptag efter afbrud:** spørg hvor langt Google er nået, og fortsæt derfra:
+  ```bash
+  curl -s -D - -X PUT "$URL" -H "Content-Range: bytes */$TOTAL"
+  # -> 308 med "Range: bytes=0-<sidste modtaget>". Genoptag fra <sidste>+1.
+  ```
+- Bekræft til sidst med `drev_tjek_upload(fileId)` (størrelse + webViewLink).
+
+Overskriver aldrig: findes filnavnet, bliver det `_v2`, `_v3` … (se `renamed`/`finalName`).
+Upload-sessionen udløber efter 60 min.
+
+---
+
 ## Udvikling / test
 ```bash
-npm test        # 38 enhedstests (allowlist, versionering, range, auth, token-læk) – ingen netværk nødvendig
+npm test        # 46 enhedstests (allowlist, versionering, range, content-range, auth, token-læk) – ingen netværk nødvendig
 npm run typecheck
 ```
 

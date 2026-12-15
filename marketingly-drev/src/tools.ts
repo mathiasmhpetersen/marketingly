@@ -1,6 +1,6 @@
-import { config, LINK_TTL_SECONDS } from './config.js';
+import { config, LINK_TTL_SECONDS, UPLOAD_TTL_SECONDS, UPLOAD_CHUNK_SIZE } from './config.js';
 import { getMeta, listFiles, fetchParents, createResumableSession, type DriveMeta } from './google.js';
-import { createOneTimeCode } from './store.js';
+import { createOneTimeCode, createUploadSession } from './store.js';
 import { isUnder, buildPath } from './lib/allowlist.mjs';
 import { versionedName } from './lib/names.mjs';
 import {
@@ -133,8 +133,20 @@ export async function drevUploadLink(
   );
   const names = new Set(existing.map((f: DriveMeta) => f.name));
   const finalName = versionedName(filnavn, (c: string) => names.has(c));
-  const sessionUrl = await createResumableSession(finalName, [folderId], mimeType, storrelse);
-  return buildUploadResponse({ sessionUrl, finalName, requestedName: filnavn, folderId, mimeType });
+  const googleSessionUrl = await createResumableSession(finalName, [folderId], mimeType, storrelse);
+  // Gem Google-URL'en serverside; klienten får kun vores bro-URL.
+  const sessionId = await createUploadSession(
+    { googleSessionUrl, total: storrelse, finalName, folderId, mimeType },
+    UPLOAD_TTL_SECONDS,
+  );
+  return buildUploadResponse({
+    uploadUrl: `${config.bridgeBaseUrl()}/api/upload/${sessionId}`,
+    chunkSize: UPLOAD_CHUNK_SIZE,
+    total: storrelse,
+    finalName,
+    requestedName: filnavn,
+    folderId,
+  });
 }
 
 export async function drevTjekUpload(fileId: string) {

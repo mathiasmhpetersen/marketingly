@@ -27,3 +27,28 @@ export async function lookupCode(code: string): Promise<string | null> {
 export async function burnCode(code: string): Promise<void> {
   await redis(['DEL', `dl:${code}`]);
 }
+
+// --- Upload-sessioner: gemmer Googles resumable session-URL serverside ---
+// Klienten ser kun vores sessionId, aldrig Google-URL'en.
+export interface UploadSession {
+  googleSessionUrl: string;
+  total: number;
+  finalName: string;
+  folderId: string;
+  mimeType: string;
+}
+
+export async function createUploadSession(data: UploadSession, ttlSeconds: number): Promise<string> {
+  const id = newCode();
+  await redis(['SET', `up:${id}`, JSON.stringify(data), 'EX', ttlSeconds]);
+  return id;
+}
+
+export async function getUploadSession(id: string): Promise<UploadSession | null> {
+  const raw = await redis(['GET', `up:${id}`]);
+  return raw ? (JSON.parse(raw) as UploadSession) : null;
+}
+
+export async function burnUploadSession(id: string): Promise<void> {
+  await redis(['DEL', `up:${id}`]);
+}

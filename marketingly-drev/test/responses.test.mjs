@@ -26,13 +26,28 @@ test('hent-link-svar lækker ingen token', () => {
 test('upload-svar lækker ingen token', () => {
   noSecrets(
     buildUploadResponse({
-      sessionUrl: 'https://www.googleapis.com/upload/drive/v3/files?upload_id=XYZ',
+      uploadUrl: 'https://marketingly-drev.vercel.app/api/upload/abc123',
+      chunkSize: 4194304,
+      total: 12345,
       finalName: 'x.mp4',
       requestedName: 'x.mp4',
       folderId: 'f',
-      mimeType: 'video/mp4',
     }),
   );
+});
+
+test('upload-svar peger på bro-domænet, ikke googleapis', () => {
+  const r = buildUploadResponse({
+    uploadUrl: 'https://marketingly-drev.vercel.app/api/upload/abc123',
+    chunkSize: 4194304,
+    total: 12345,
+    finalName: 'x.mp4',
+    requestedName: 'x.mp4',
+    folderId: 'f',
+  });
+  assert.equal(r.uploadUrl.includes('googleapis.com'), false);
+  assert.equal(r.uploadUrl.startsWith('https://marketingly-drev.vercel.app/api/upload/'), true);
+  assert.equal(r.chunkSize, 4194304);
 });
 
 test('tjek-svar lækker ingen token', () => {
@@ -50,11 +65,12 @@ test('find-item lækker ingen token', () => {
 
 test('upload-svar markerer omdøbning korrekt', () => {
   const r = buildUploadResponse({
-    sessionUrl: 'https://x',
+    uploadUrl: 'https://marketingly-drev.vercel.app/api/upload/x',
+    chunkSize: 4194304,
+    total: 10,
     finalName: 'a_v2.mp4',
     requestedName: 'a.mp4',
     folderId: 'f',
-    mimeType: 'video/mp4',
   });
   assert.equal(r.renamed, true);
   assert.equal(r.finalName, 'a_v2.mp4');
